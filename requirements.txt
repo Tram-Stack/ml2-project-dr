@@ -1,0 +1,13 @@
+# Dùng chung (Kaggle đã có sẵn các gói này)
+numpy
+pandas
+scipy
+scikit-learn
+opencv-python-headless
+scikit-image
+matplotlib
+
+# Chỉ Nhóm 1 (trích đặc trưng CNN, fine-tune B7) cần thêm
+# torch
+# timm
+# albumentations

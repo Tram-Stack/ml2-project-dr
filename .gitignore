@@ -1,0 +1,34 @@
+# Dữ liệu và checkpoint: không bao giờ commit
+data/
+*.png
+*.jpg
+*.jpeg
+*.pth
+*.pt
+*.ckpt
+*.npy
+*.npz
+*.zip
+*.tgz
+features/*
+!features/.gitkeep
+
+# Kaggle credentials
+kaggle.json
+.kaggle/
+
+# Python / Jupyter
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+.env
+
+# Hệ điều hành
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Hình cho báo cáo được phép commit (ngoại lệ cho *.png ở trên)
+!figures/*.png

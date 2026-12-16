@@ -1,0 +1,58 @@
+"""Đọc / ghi file bàn giao giữa các nhóm, có kiểm tra đúng định dạng.
+
+- features/<A|B|C|D|M>.npy: (3662, d), CÙNG THỨ TỰ DÒNG với splits/all_ids.csv
+  A, B, M kèm features/<tên>_names.txt (mỗi dòng một tên cột)
+- preds/<tên model>.csv: image_id, split, true_grade, score, pred_grade (đủ val và test)
+"""
+import numpy as np
+import pandas as pd
+
+from .paths import SPLITS_DIR, FEATURES_DIR, PREDS_DIR, OUT_FEATURES_DIR, OUT_PREDS_DIR
+
+PRED_COLUMNS = ["image_id", "split", "true_grade", "score", "pred_grade"]
+
+
+def load_ids() -> pd.DataFrame:
+    """Bảng gốc: image_id, grade, split, group, ... (3662 dòng). Thứ tự dòng này là thứ tự chuẩn."""
+    return pd.read_csv(SPLITS_DIR / "all_ids.csv")
+
+
+def save_features(name: str, X: np.ndarray, columns=None) -> None:
+    ids = load_ids()
+    X = np.asarray(X, dtype=np.float32)
+    assert X.ndim == 2 and len(X) == len(ids), f"cần {len(ids)} dòng theo thứ tự all_ids.csv, đang có {X.shape}"
+    OUT_FEATURES_DIR.mkdir(parents=True, exist_ok=True)
+    np.save(OUT_FEATURES_DIR / f"{name}.npy", X)
+    if columns is not None:
+        assert len(columns) == X.shape[1], "số tên cột phải bằng số chiều"
+        (OUT_FEATURES_DIR / f"{name}_names.txt").write_text("\n".join(map(str, columns)), encoding="utf-8")
+
+
+def load_features(name: str):
+    X = np.load(FEATURES_DIR / f"{name}.npy")
+    names_file = FEATURES_DIR / f"{name}_names.txt"
+    names = names_file.read_text(encoding="utf-8").splitlines() if names_file.exists() else None
+    assert len(X) == len(load_ids()), "file đặc trưng không khớp số dòng của all_ids.csv"
+    return X, names
+
+
+def check_preds(df: pd.DataFrame) -> None:
+    """Kiểm tra file dự đoán (T-18): đủ cột, đủ ảnh val và test, nhãn khớp all_ids."""
+    assert list(df.columns[:5]) == PRED_COLUMNS, f"cột phải là {PRED_COLUMNS}"
+    ids = load_ids()
+    need = ids[ids.split.isin(["val", "test"])]
+    merged = need.merge(df, on="image_id", how="left", suffixes=("", "_p"))
+    assert merged.score.notna().all(), "thiếu dự đoán cho một số ảnh val/test"
+    assert (merged.grade == merged.true_grade).all(), "true_grade không khớp all_ids.csv"
+    assert (merged.split == merged.split_p).all(), "cột split không khớp all_ids.csv"
+    assert df.pred_grade.between(0, 4).all(), "pred_grade phải trong 0-4"
+
+
+def save_preds(name: str, df: pd.DataFrame) -> None:
+    check_preds(df)
+    OUT_PREDS_DIR.mkdir(parents=True, exist_ok=True)
+    df[PRED_COLUMNS].to_csv(OUT_PREDS_DIR / f"{name}.csv", index=False)
+
+
+def load_preds(name: str) -> pd.DataFrame:
+    return pd.read_csv(PREDS_DIR / f"{name}.csv")
