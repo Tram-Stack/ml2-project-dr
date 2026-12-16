@@ -1,8 +1,11 @@
 """Đọc / ghi file bàn giao giữa các nhóm, có kiểm tra đúng định dạng.
 
-- features/<A|B|C|D|M>.npy: (3662, d), CÙNG THỨ TỰ DÒNG với splits/all_ids.csv
-  A, B, M kèm features/<tên>_names.txt (mỗi dòng một tên cột)
-- preds/<tên model>.csv: image_id, split, true_grade, score, pred_grade (đủ val và test)
+- features/cnn_eyepacs.npy: (3662, 2560), CÙNG THỨ TỰ DÒNG với splits/all_ids.csv.
+  Vector sau CBAM + global average pooling của B7 + CBAM checkpoint Stage 1 (pretrain EyePACS),
+  đóng băng, 1 view (T-09). Đây là đầu vào duy nhất của SVM và RF.
+- preds/<model>.csv với model là svm, rf hoặc b7_finetune:
+  image_id, split, true_grade, score, pred_grade (đủ val và test). score là điểm hồi quy trước khi cắt ngưỡng.
+Xem docs/comparison.md.
 """
 import numpy as np
 import pandas as pd
@@ -10,6 +13,8 @@ import pandas as pd
 from .paths import SPLITS_DIR, FEATURES_DIR, PREDS_DIR, OUT_FEATURES_DIR, OUT_PREDS_DIR
 
 PRED_COLUMNS = ["image_id", "split", "true_grade", "score", "pred_grade"]
+FEATURE_SETS = ["cnn_eyepacs"]
+MODELS = ["svm", "rf", "b7_finetune"]
 
 
 def load_ids() -> pd.DataFrame:
@@ -18,6 +23,8 @@ def load_ids() -> pd.DataFrame:
 
 
 def save_features(name: str, X: np.ndarray, columns=None) -> None:
+    """Ví dụ: save_features("cnn_eyepacs", X)."""
+    assert name in FEATURE_SETS, f"tên bộ phải là một trong {FEATURE_SETS}"
     ids = load_ids()
     X = np.asarray(X, dtype=np.float32)
     assert X.ndim == 2 and len(X) == len(ids), f"cần {len(ids)} dòng theo thứ tự all_ids.csv, đang có {X.shape}"
@@ -37,7 +44,7 @@ def load_features(name: str):
 
 
 def check_preds(df: pd.DataFrame) -> None:
-    """Kiểm tra file dự đoán (T-18): đủ cột, đủ ảnh val và test, nhãn khớp all_ids."""
+    """Kiểm tra file dự đoán (T-15): đủ cột, đủ ảnh val và test, nhãn khớp all_ids."""
     assert list(df.columns[:5]) == PRED_COLUMNS, f"cột phải là {PRED_COLUMNS}"
     ids = load_ids()
     need = ids[ids.split.isin(["val", "test"])]
@@ -49,6 +56,8 @@ def check_preds(df: pd.DataFrame) -> None:
 
 
 def save_preds(name: str, df: pd.DataFrame) -> None:
+    """Ví dụ: save_preds("svm", df)."""
+    assert name in MODELS, f"tên model phải là một trong {MODELS}"
     check_preds(df)
     OUT_PREDS_DIR.mkdir(parents=True, exist_ok=True)
     df[PRED_COLUMNS].to_csv(OUT_PREDS_DIR / f"{name}.csv", index=False)

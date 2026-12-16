@@ -18,9 +18,9 @@ kaggle datasets create -p kaggle_upload --dir-mode zip
 
 ## Cập nhật khi có file mới
 
-Ví dụ: Nhóm 1 xong đặc trưng C, D (T-09), Nhóm 2 xong A, B, M.
+Ví dụ: Nhóm 1 xong đặc trưng CNN EyePACS (T-09), Nhóm 2 xong dự đoán của SVM và RF.
 
-- Trên giao diện: mở dataset → New Version → thêm file vào đúng thư mục → ghi chú phiên bản (ví dụ "T-09: thêm features/C.npy, D.npy").
+- Trên giao diện: mở dataset → New Version → thêm file vào đúng thư mục → ghi chú phiên bản (ví dụ "T-09: thêm features/cnn_eyepacs.npy").
 - Hoặc từ đầu ra của một notebook: Output → Create new dataset version.
 - Ghi số phiên bản mới vào cột ghi chú của việc tương ứng trong doc phân công, để mọi người biết đang dùng bản nào.
 
