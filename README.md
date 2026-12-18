@@ -15,9 +15,11 @@ Phân công và tiến độ: doc **ML2 Project · Phân công công việc** (m
 ## Cấu trúc
 
 ```
-common/           code dùng chung: paths.py, preprocess.py (T-02), rounder.py, io.py
-splits/           all_ids.csv + train/val/test_ids.csv, make_splits.py (T-03, T-04)
-manifests/        các cặp ảnh gần trùng, cặp APTOS gần trùng EyePACS
+common/           code dùng chung: paths.py, preprocess.py (T-02), rounder.py, io.py,
+                  model.py (B7 + CBAM), evaluate.py (T-07)
+splits/           all_ids.csv + train/val/test_ids.csv (không có nhãn), make_splits.py (T-03, T-04)
+manifests/        các cặp ảnh gần trùng, cặp APTOS gần trùng EyePACS, danh sách pool 542
+scripts/          T08_finetune_b7.py, T09_cnn_features.py (chạy trên server, xem scripts/README.md)
 docs/             comparison.md: thiết kế so sánh, cấu hình SVM và RF
 notebooks/        notebook theo mã việc: T10_classical_runner.ipynb, ...
 features/         cnn_eyepacs.npy (3,662 × 2560)
@@ -25,7 +27,7 @@ features/         cnn_eyepacs.npy (3,662 × 2560)
 preds/            svm.csv, rf.csv, b7_finetune.csv (dự đoán val + test)
 results/          bảng kết quả, bảng chi phí
 figures/          hình cho báo cáo và slide
-reference/old_b7/ kết quả B7 cũ trên fold 0 (chỉ để mô tả, KHÔNG dùng để so sánh)
+reference/old_b7/ báo cáo tổng hợp của B7 cũ trên fold 0 (chỉ để mô tả, KHÔNG dùng để so sánh)
 kaggle/           cách tạo và cập nhật dataset Kaggle ml2-dr-shared
 ```
 
@@ -42,6 +44,19 @@ sys.path.insert(0, "/kaggle/input/ml2-dr-shared")
 from common.preprocess import load_preprocessed
 from common.io import load_ids, save_features, save_preds
 ```
+
+## Dữ liệu, nhãn và luật Kaggle
+
+- Repo không chứa ảnh và không chứa nhãn APTOS. `splits/` chỉ có `image_id` và thông tin nhóm; `common.io.load_ids()` ghép cột `grade` từ `train.csv` của cuộc thi (trên Kaggle: dữ liệu cuộc thi đã thêm vào notebook; trên server: biến `ML2_APTOS_DIR`).
+- File `preds/*.csv` có cột `true_grade`, nên chỉ chia sẻ qua dataset Kaggle riêng tư, không đưa lên repo công khai.
+- Không đưa đường dẫn server (`/home/...`) vào file commit.
+
+## Ranh giới với project DR (nhóm Kaggle)
+
+Pool 542 ảnh sạch mà project DR dùng để đánh giá (`manifests/dr_pool542_ids.csv`, cột `in_dr_pool542` trong `splits/all_ids.csv`) nằm lẫn trong split của ML2: 342 ảnh ở train, 99 ở val, 101 ở test.
+
+- Model B7 fine-tune ở ML2 (T-08) đã train trên 342 ảnh của pool, nên **không được dùng để đánh giá trên pool 542** của project DR, và kết quả trên pool đó không được trộn vào báo cáo ML2.
+- Ngược lại, model hay ngưỡng chọn trên pool 542 của project DR không được dùng cho tập val/test của ML2.
 
 ## Quy ước
 

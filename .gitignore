@@ -12,6 +12,9 @@ data/
 *.tgz
 features/*
 !features/.gitkeep
+# File dự đoán có cột true_grade (nhãn Kaggle): chỉ chia sẻ qua dataset Kaggle riêng tư
+preds/*
+!preds/.gitkeep
 
 # Kaggle credentials
 kaggle.json

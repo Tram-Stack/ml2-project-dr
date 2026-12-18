@@ -10,22 +10,32 @@ Xem docs/comparison.md.
 import numpy as np
 import pandas as pd
 
-from .paths import SPLITS_DIR, FEATURES_DIR, PREDS_DIR, OUT_FEATURES_DIR, OUT_PREDS_DIR
+from .paths import APTOS_DIR, SPLITS_DIR, FEATURES_DIR, PREDS_DIR, OUT_FEATURES_DIR, OUT_PREDS_DIR
 
 PRED_COLUMNS = ["image_id", "split", "true_grade", "score", "pred_grade"]
 FEATURE_SETS = ["cnn_eyepacs"]
 MODELS = ["svm", "rf", "b7_finetune"]
 
 
-def load_ids() -> pd.DataFrame:
-    """Bảng gốc: image_id, grade, split, group, ... (3662 dòng). Thứ tự dòng này là thứ tự chuẩn."""
-    return pd.read_csv(SPLITS_DIR / "all_ids.csv")
+def load_ids(with_labels: bool = True) -> pd.DataFrame:
+    """Bảng gốc: image_id, split, group, ... (3662 dòng). Thứ tự dòng này là thứ tự chuẩn.
+
+    Repo không chứa nhãn (luật cuộc thi Kaggle). with_labels=True ghép cột grade từ train.csv của APTOS
+    (APTOS_DIR/train.csv: dữ liệu cuộc thi trên Kaggle, hoặc ML2_APTOS_DIR trên server).
+    """
+    ids = pd.read_csv(SPLITS_DIR / "all_ids.csv")
+    if not with_labels:
+        return ids
+    labels = pd.read_csv(APTOS_DIR / "train.csv").rename(columns={"id_code": "image_id", "diagnosis": "grade"})
+    out = ids.merge(labels[["image_id", "grade"]], on="image_id", how="left", validate="one_to_one")
+    assert out.grade.notna().all() and len(out) == len(ids), "train.csv của APTOS không khớp splits/all_ids.csv"
+    return out
 
 
 def save_features(name: str, X: np.ndarray, columns=None) -> None:
     """Ví dụ: save_features("cnn_eyepacs", X)."""
     assert name in FEATURE_SETS, f"tên bộ phải là một trong {FEATURE_SETS}"
-    ids = load_ids()
+    ids = load_ids(with_labels=False)
     X = np.asarray(X, dtype=np.float32)
     assert X.ndim == 2 and len(X) == len(ids), f"cần {len(ids)} dòng theo thứ tự all_ids.csv, đang có {X.shape}"
     OUT_FEATURES_DIR.mkdir(parents=True, exist_ok=True)
@@ -39,7 +49,7 @@ def load_features(name: str):
     X = np.load(FEATURES_DIR / f"{name}.npy")
     names_file = FEATURES_DIR / f"{name}_names.txt"
     names = names_file.read_text(encoding="utf-8").splitlines() if names_file.exists() else None
-    assert len(X) == len(load_ids()), "file đặc trưng không khớp số dòng của all_ids.csv"
+    assert len(X) == len(load_ids(with_labels=False)), "file đặc trưng không khớp số dòng của all_ids.csv"
     return X, names
 
 

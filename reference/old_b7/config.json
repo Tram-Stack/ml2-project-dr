@@ -12,7 +12,7 @@
     2.375134199624881,
     3.0423551716376105
   ],
-  "checkpoint": "/home/hungntt/Projects/USTH/ProjectDR2026/src/experiments/Stage2_Finetune_B7_CBAM/stage2_best_model.pth",
+  "checkpoint": "Stage2_Finetune_B7_CBAM/stage2_best_model.pth (trên server của lab)",
   "fp16_autocast": true,
   "device": "cuda",
   "memory_layout": "channels_last",

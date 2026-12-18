@@ -26,6 +26,10 @@ Bản nháp tạo bằng `make_splits.py` (seed 42). Nhóm 1 duyệt rồi chố
 
 ## Cột của `all_ids.csv`
 
-`image_id, grade, split, group, group_size, touches_eyepacs, group_touches_eyepacs, conflicting_labels, eligible_eval`
+`image_id, split, group, group_size, touches_eyepacs, group_touches_eyepacs, conflicting_labels, eligible_eval, in_dr_pool542`
+
+Không có cột nhãn: nhãn là dữ liệu cuộc thi Kaggle. `common.io.load_ids()` ghép cột `grade` từ `train.csv` của APTOS. `train_ids.csv`, `val_ids.csv`, `test_ids.csv` chỉ có `image_id`.
+
+`in_dr_pool542`: ảnh thuộc pool 542 ảnh sạch của project DR (342 train, 99 val, 101 test), xem README gốc.
 
 Thứ tự dòng của file này là thứ tự chuẩn cho mọi file `features/*.npy`.

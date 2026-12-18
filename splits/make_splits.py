@@ -3,6 +3,9 @@
 Chạy từ thư mục gốc repo:  python splits/make_splits.py --train-csv <đường dẫn train.csv của APTOS>
 Đầu ra: splits/all_ids.csv, splits/train_ids.csv, splits/val_ids.csv, splits/test_ids.csv
 
+Các file đầu ra KHÔNG chứa nhãn (độ DR): nhãn là dữ liệu của cuộc thi Kaggle, không phát tán lại.
+common.io.load_ids() ghép nhãn từ train.csv của APTOS khi cần.
+
 Quy tắc (xem splits/README.md):
   1. Nhóm = thành phần liên thông của mọi cặp trong manifests/near_duplicate_edges.csv và duplicate_edges.csv.
   2. Một ảnh chỉ được vào val/test nếu nhóm của nó:
@@ -11,6 +14,7 @@ Quy tắc (xem splits/README.md):
        - có tối đa 50 ảnh.
   3. Trong các ảnh đủ điều kiện: StratifiedGroupKFold(5, seed 42) theo độ DR; fold 0 = test, fold 1 = val.
   4. Mọi ảnh còn lại vào train.
+  5. Cột in_dr_pool542: ảnh thuộc pool 542 ảnh sạch của project DR (nhóm Kaggle), xem README.
 """
 import argparse
 from pathlib import Path
@@ -61,16 +65,20 @@ def main(train_csv: Path):
     df.loc[el.index[folds[0][1]], "split"] = "test"
     df.loc[el.index[folds[1][1]], "split"] = "val"
 
+    pool = ROOT / "manifests" / "dr_pool542_ids.csv"
+    df["in_dr_pool542"] = df.image_id.isin(set(pd.read_csv(pool).image_id)) if pool.exists() else False
+
     assert df.groupby("group").split.nunique().max() == 1, "một nhóm nằm ở hai phía"
     assert not (df.split.ne("train") & df.group_touches_eyepacs).any(), "ảnh chạm EyePACS lọt vào val/test"
 
-    cols = ["image_id", "grade", "split", "group", "group_size", "touches_eyepacs",
-            "group_touches_eyepacs", "conflicting_labels", "eligible_eval"]
+    cols = ["image_id", "split", "group", "group_size", "touches_eyepacs",
+            "group_touches_eyepacs", "conflicting_labels", "eligible_eval", "in_dr_pool542"]   # không có cột grade
     out = ROOT / "splits"
     df[cols].to_csv(out / "all_ids.csv", index=False)
     for s in ["train", "val", "test"]:
-        df.loc[df.split == s, ["image_id", "grade"]].to_csv(out / f"{s}_ids.csv", index=False)
+        df.loc[df.split == s, ["image_id"]].to_csv(out / f"{s}_ids.csv", index=False)
     print(pd.crosstab(df.split, df.grade, margins=True))
+    print(pd.crosstab(df.split, df.in_dr_pool542, margins=True))
 
 
 if __name__ == "__main__":
