@@ -4,7 +4,7 @@
   "split_file": "splits/split_ids.csv",
   "preprocessing": "common/preprocess.py (crop tol 7, CLAHE LAB-L clip 2.0 tile 8x8, resize 600x600 bilinear), 1 view, no TTA",
   "selection": "model/epoch/config on val only, by RMSE of the continuous score",
-  "thresholds": {"method": "scipy Nelder-Mead, default options, maximise QWK", "init": [0.5, 1.5, 2.5, 3.5], "fitted_on": "val"},
+  "thresholds": {"method": "Nelder-Mead with scipy default parameters, deterministic pure-Python implementation (eval/thresholds.py), exact integer QWK, maximise QWK", "init": [0.5, 1.5, 2.5, 3.5], "fitted_on": "val"},
   "primary_metric": "qwk",
   "metrics": ["qwk", "accuracy", "macro_f1", "rmse"],
   "bootstrap": {"B": 2000, "seed": 42, "alpha": 0.05, "unit": "image", "sensitivity_unit": "group"},

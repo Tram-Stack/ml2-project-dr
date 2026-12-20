@@ -39,7 +39,10 @@ Rule of thumb: anything with labels, images, features, predictions or weights st
 | T-10–T-12 SVM, RF | to do (group 2) | `preds/svm.csv`, `preds/rf.csv` |
 | T-13 review → T-16 gate → T-17 final table | waiting for SVM and RF | `results/final/` |
 
-The deep-learning training code (`deep/`, T-08 and T-09) is still on the server and has to be added to this repo, without `runs/` and checkpoints.
+The deep-learning code is in [`deep/`](deep/README.md) (runs on the DGX only).
+
+### Thresholds are machine-independent
+QWK is a step function of the thresholds, so `scipy.optimize.minimize(method="Nelder-Mead")` can stop on a different plateau on another machine (on 20/12 the B7 thresholds differed between the DGX and a laptop by one val image). `eval/thresholds.py` now runs the same Nelder–Mead algorithm with scipy's default parameters in plain Python floats, with a stable sort and an exact integer QWK, so the same scores give bit-identical thresholds everywhere (for B7 it lands on the same thresholds as the DGX run, to within 1e-15, with identical grades). `check_preds --strict` can therefore be run on Kaggle or on the DGX with the same result.
 
 ## Group 2: SVM and RF on Kaggle
 
@@ -80,6 +83,7 @@ Paths are never hard-coded. Copy `local_paths.example.json` to `local_paths.json
 
 ```
 common/      data access (labels joined at run time), preprocessing, cache
+deep/        B7 + CBAM fine-tune (T-08) and feature extraction (T-09), DGX only
 eval/        metrics, bootstrap CIs, thresholds, prediction checks, test seal, final table
 gate/        protocol.json and the one-time gate opener (T-16)
 review/      T-13 cross-review of the classical branch
