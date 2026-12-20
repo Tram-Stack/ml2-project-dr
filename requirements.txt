@@ -1,13 +1,8 @@
-# Dùng chung (Kaggle đã có sẵn các gói này)
-numpy
-pandas
-scipy
-scikit-learn
-opencv-python-headless
-scikit-image
-matplotlib
-
-# Chỉ Nhóm 1 (scripts/T08, T09 trên server) cần thêm, cài torch theo bản CUDA của server:
-# torch
-# timm>=1.0
-# albumentations>=1.4
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+scikit-learn>=1.4
+opencv-python-headless>=4.8
+matplotlib>=3.8
+pytest>=8
+# server only (T-08 / T-09 and the preprocessing reference check): torch, timm>=1.0, albumentations>=1.4

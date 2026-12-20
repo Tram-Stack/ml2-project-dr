@@ -1,27 +1,25 @@
-# Dataset Kaggle `ml2-dr-shared`
+# Kaggle dataset `ml2-dr-shared` (private)
 
-Kaggle giữ những gì không vào git (đặc trưng `.npy`) và giúp notebook của mọi người đọc chung một bản code + split. Ảnh APTOS không cần tải lên: thêm thẳng dữ liệu cuộc thi `aptos2019-blindness-detection` vào notebook.
+Kaggle holds what cannot go to GitHub (features, predictions) and gives every notebook the same copy of the code and split. APTOS images and labels are never uploaded: add the competition `aptos2019-blindness-detection` to the notebook instead.
 
-## Tạo lần đầu (một người làm)
+## Contents
 
-1. Nén các thư mục `common/`, `splits/`, `manifests/`, `features/`, `preds/` của repo thành một file `.zip` (giữ nguyên tên thư mục).
-2. Kaggle → Datasets → New Dataset → tải file zip lên, tên `ml2-dr-shared`, để **Private**.
-3. Settings → Sharing: thêm 5 thành viên còn lại làm collaborator (quyền Can edit).
+| Folder | Files | Added by |
+|---|---|---|
+| `common/`, `eval/`, `gate/`, `review/`, `splits/`, `docs/` | code, `splits/split_ids.csv`, protocol | copy of this repo |
+| `features/` | `cnn_eyepacs.npy` (3,662 × 2560, row order = `splits/split_ids.csv`), `cnn_eyepacs_ids.csv`, `cnn_eyepacs_meta.json`, `cnn_eyepacs.npy.sha256` | group 1 (T-09) |
+| `preds/` | `b7_finetune.csv` + `.thresholds.json` | group 1 (T-08), from the server |
+| `preds/` | `svm.csv`, `rf.csv` + `.thresholds.json`, grid logs | group 2 (T-11, T-12) |
 
-Hoặc dùng Kaggle CLI: sửa `id` trong `dataset-metadata.json` thành `<username>/ml2-dr-shared`, rồi chạy từ thư mục gốc repo:
+## Update
 
-```bash
-kaggle datasets create -p kaggle_upload --dir-mode zip
-```
+- Web: open the dataset → **New Version** → upload the new files into the right folder → version note (for example "T-11: preds/svm.csv").
+- From a notebook: Output → **Create new dataset version**.
+- Upload a new version whenever the code or the split changes on GitHub.
+- Write the version number in the task's note in the assignment doc, so everybody knows which version they use.
 
-(`kaggle_upload/` là thư mục tạm chứa bản sao 5 thư mục trên và `dataset-metadata.json`.)
+## Sharing
 
-## Cập nhật khi có file mới
+Settings → Sharing: add the other five members as collaborators (Can edit). Keep the dataset **Private**: `preds/*.csv` contain competition labels.
 
-Ví dụ: Nhóm 1 xong đặc trưng CNN EyePACS (T-09), Nhóm 2 xong dự đoán của SVM và RF.
-
-- Trên giao diện: mở dataset → New Version → thêm file vào đúng thư mục → ghi chú phiên bản (ví dụ "T-09: thêm features/cnn_eyepacs.npy").
-- Hoặc từ đầu ra của một notebook: Output → Create new dataset version.
-- Ghi số phiên bản mới vào cột ghi chú của việc tương ứng trong doc phân công, để mọi người biết đang dùng bản nào.
-
-Mỗi lần code trong `common/` hoặc file trong `splits/` thay đổi trên GitHub, cũng cập nhật lên dataset một phiên bản mới.
+CLI alternative: set `id` in `dataset-metadata.json` to `<username>/ml2-dr-shared`, put it in the upload folder, then `kaggle datasets version -p <folder> --dir-mode zip -m "<note>"`.

@@ -1,0 +1,2 @@
+n_images,n_unique_resolutions,width_min,width_median,width_max,height_min,height_median,height_max,crop_aspect_median,pct_cropped_width_lt_orig,pct_cropped_height_lt_orig
+3662,17,474,2144.0,4288,358,1536.0,2848,1.237785016286645,57.43,20.15

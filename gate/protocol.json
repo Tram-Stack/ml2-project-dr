@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "note": "Fill 'methods' (and optional 'extension_methods') with the final preds files before the gate; the whole file is hashed into the receipt.",
+  "split_file": "splits/split_ids.csv",
+  "preprocessing": "common/preprocess.py (crop tol 7, CLAHE LAB-L clip 2.0 tile 8x8, resize 600x600 bilinear), 1 view, no TTA",
+  "selection": "model/epoch/config on val only, by RMSE of the continuous score",
+  "thresholds": {"method": "scipy Nelder-Mead, default options, maximise QWK", "init": [0.5, 1.5, 2.5, 3.5], "fitted_on": "val"},
+  "primary_metric": "qwk",
+  "metrics": ["qwk", "accuracy", "macro_f1", "rmse"],
+  "bootstrap": {"B": 2000, "seed": 42, "alpha": 0.05, "unit": "image", "sensitivity_unit": "group"},
+  "methods": {"svm": "preds/svm.csv", "rf": "preds/rf.csv", "b7_finetune": "preds/b7_finetune.csv"},
+  "extension_methods": {},
+  "paired_comparisons": [["b7_finetune", "svm"], ["b7_finetune", "rf"], ["svm", "rf"]],
+  "extension_reference": "b7_finetune",
+  "protocol_files": [
+    "splits/split_ids.csv", "common/io.py", "common/preprocess.py",
+    "eval/metrics.py", "eval/bootstrap.py", "eval/thresholds.py", "eval/check_preds.py",
+    "eval/gate.py", "eval/final_table.py", "gate/open_gate.py", "gate/protocol.json"
+  ]
+}

@@ -1,59 +1,64 @@
-"""Tiền xử lý chung cho mọi nhánh (T-02).
+"""Board preprocessing (identical input for every method).
 
-Giống hệt pipeline của B7 + CBAM (ProjectDR2026/src/training/preprocessing.py):
-    1. Cắt viền đen: crop_image_from_gray(tol=7)
-    2. CLAHE trên kênh L của LAB, clipLimit=2.0, tileGridSize=(8, 8)
-    3. Resize về 600x600 (nội suy tuyến tính, như albumentations.Resize)
+Pipeline, in this order (matches the group's reference
+ProjectDR2026/src/training/preprocessing.py + albumentations ``A.Resize`` used at evaluation):
+  1. read PNG with OpenCV and convert BGR -> RGB (uint8)
+  2. crop the black border: gray = cvtColor(RGB2GRAY); keep rows/cols with any gray > 7
+     (if no pixel passes the threshold the image is returned unchanged)
+  3. CLAHE on the L channel of LAB (clipLimit 2.0, tileGridSize 8x8), back to RGB
+  4. resize to 600x600 with bilinear interpolation (cv2.INTER_LINEAR, the A.Resize default)
+Output: RGB uint8 array of shape (600, 600, 3). One view, no TTA.
 
-Chuẩn hoá theo mean/std của ImageNet KHÔNG nằm ở đây: đó là việc của code model.
-Mọi người chỉ gọi file này, không tự viết lại.
+Status: reference implementation pending Phong's T-02 review.
 """
+from __future__ import annotations
+
 import cv2
 import numpy as np
 
-from .paths import image_path
+TOL = 7
+CLAHE_CLIP = 2.0
+CLAHE_TILE = (8, 8)
+SIZE = 600
+INTERPOLATION = cv2.INTER_LINEAR
 
-IMG_SIZE = 600
-IMAGENET_MEAN = (0.485, 0.456, 0.406)
-IMAGENET_STD = (0.229, 0.224, 0.225)
+
+def read_rgb(path) -> np.ndarray:
+    bgr = cv2.imread(str(path), cv2.IMREAD_COLOR)
+    if bgr is None:
+        raise FileNotFoundError(path)
+    return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
 
 
-def crop_image_from_gray(img: np.ndarray, tol: int = 7) -> np.ndarray:
-    """Cắt phần viền đen quanh ảnh đáy mắt (ảnh RGB hoặc ảnh xám)."""
+def crop_black_border(img: np.ndarray, tol: int = TOL) -> np.ndarray:
     if img.ndim == 2:
         mask = img > tol
         return img[np.ix_(mask.any(1), mask.any(0))]
     gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
     mask = gray > tol
-    if img[:, :, 0][np.ix_(mask.any(1), mask.any(0))].shape[0] == 0:
-        return img  # ảnh quá tối: giữ nguyên như code gốc
-    return np.stack([img[:, :, c][np.ix_(mask.any(1), mask.any(0))] for c in range(3)], axis=-1)
+    rows, cols = mask.any(1), mask.any(0)
+    if not rows.any():
+        return img
+    return np.ascontiguousarray(img[np.ix_(rows, cols)])
 
 
-def apply_clahe(img: np.ndarray) -> np.ndarray:
-    """CLAHE trên kênh L (độ sáng) của không gian LAB, giữ nguyên màu."""
+def clahe_lab_l(img: np.ndarray, clip: float = CLAHE_CLIP, tile=CLAHE_TILE) -> np.ndarray:
     lab = cv2.cvtColor(img, cv2.COLOR_RGB2LAB)
     l, a, b = cv2.split(lab)
-    l = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(l)
+    l = cv2.createCLAHE(clipLimit=clip, tileGridSize=tile).apply(l)
     return cv2.cvtColor(cv2.merge((l, a, b)), cv2.COLOR_LAB2RGB)
 
 
-def load_rgb(image_id: str, test: bool = False) -> np.ndarray:
-    """Đọc ảnh gốc dạng RGB uint8."""
-    path = image_path(image_id, test)
-    img = cv2.imread(str(path), cv2.IMREAD_COLOR)
-    if img is None:
-        raise FileNotFoundError(path)
-    return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+def resize(img: np.ndarray, size: int = SIZE) -> np.ndarray:
+    return cv2.resize(img, (size, size), interpolation=INTERPOLATION)
 
 
-def preprocess(img: np.ndarray, size: int = IMG_SIZE) -> np.ndarray:
-    """Cắt viền -> CLAHE -> resize. Trả về RGB uint8 (size x size x 3)."""
-    img = crop_image_from_gray(img)
-    img = apply_clahe(img)
-    return cv2.resize(img, (size, size), interpolation=cv2.INTER_LINEAR)
+def preprocess(img_rgb: np.ndarray, size: int = SIZE) -> np.ndarray:
+    """RGB uint8 original -> RGB uint8 (size, size, 3)."""
+    if img_rgb.dtype != np.uint8 or img_rgb.ndim != 3 or img_rgb.shape[2] != 3:
+        raise ValueError("expected an RGB uint8 image")
+    return resize(clahe_lab_l(crop_black_border(img_rgb)), size)
 
 
-def load_preprocessed(image_id: str, size: int = IMG_SIZE, test: bool = False) -> np.ndarray:
-    """Đọc ảnh và tiền xử lý luôn. Hàm mọi người nên dùng."""
-    return preprocess(load_rgb(image_id, test), size)
+def preprocess_path(path, size: int = SIZE) -> np.ndarray:
+    return preprocess(read_rgb(path), size)

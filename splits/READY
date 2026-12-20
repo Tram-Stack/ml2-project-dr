@@ -1,0 +1,1 @@
+{"created_vn": "2026-12-20 02:29", "file": "splits/all_ids.csv", "sha256": "b07fa2e8c6a63494f2d3d1247eac4ec4a7aa7d4244bb8f932bc10f847c9c7248", "rows": 3662, "train": 2565, "val": 549, "test": 548, "columns": "image_id,grade,group,split,touches_eyepacs"}

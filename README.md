@@ -1,78 +1,105 @@
-# ML2 Project · DR grading trên APTOS 2019
+# ML2 project — DR grading on APTOS 2019: SVM vs Random Forest vs EfficientNet-B7 + CBAM
 
-So sánh SVM và Random Forest (trên đặc trưng CNN EyePACS đóng băng) với EfficientNet-B7 + CBAM fine-tune, trên cùng split, cùng đầu vào và cùng cách đánh giá. Chi tiết: `docs/comparison.md`.
+Course project of *Machine Learning and Data Mining II* (USTH), group 2.
+Three models are compared under one protocol: an SVM and a Random Forest trained on frozen CNN features, and the CNN itself fine-tuned end to end.
 
-Phân công và tiến độ: doc **ML2 Project · Phân công công việc** (mỗi việc có mã T-xx).
-
-## Ba nhóm
-
-| Nhóm | Phần việc | Làm ở đâu |
+| Model | Input | Trained on APTOS |
 |---|---|---|
-| Nhóm 1 · Dữ liệu, deep và đánh giá | split, fine-tune B7, trích đặc trưng CNN EyePACS, đánh giá trên test | server của lab (GPU) |
-| Nhóm 2 · Nhánh cổ điển | khung chạy chung, SVM, RF | Kaggle Notebook (CPU) |
-| Nhóm 3 · Báo cáo và thuyết trình | kiểm tra file dự đoán, hình, báo cáo, slide | Kaggle Notebook + Overleaf |
+| SVM (SVR, RBF kernel) | 2560-d features of the frozen Stage-1 B7 + CBAM (pretrained on EyePACS) | the regressor only |
+| Random Forest (500 trees) | same features | the regressor only |
+| B7 + CBAM fine-tune | 600×600 image | the whole network, starting from the same Stage-1 checkpoint |
 
-## Cấu trúc
+All three use the same split, the same preprocessing, a regression score cut into grades 0–4 by Nelder–Mead thresholds fitted on val, selection on val only (RMSE), and a test set that stays sealed until the gate (T-16). Details: [`docs/comparison.md`](docs/comparison.md).
 
-```
-common/           code dùng chung: paths.py, preprocess.py (T-02), rounder.py, io.py,
-                  model.py (B7 + CBAM), evaluate.py (T-07)
-splits/           all_ids.csv + train/val/test_ids.csv (không có nhãn), make_splits.py (T-03, T-04)
-manifests/        các cặp ảnh gần trùng, cặp APTOS gần trùng EyePACS, danh sách pool 542
-scripts/          T08_finetune_b7.py, T09_cnn_features.py (chạy trên server, xem scripts/README.md)
-docs/             comparison.md: thiết kế so sánh, cấu hình SVM và RF
-notebooks/        notebook theo mã việc: T10_classical_runner.ipynb, ...
-features/         cnn_eyepacs.npy (3,662 × 2560)
-                  (không commit, chia sẻ qua dataset Kaggle)
-preds/            svm.csv, rf.csv, b7_finetune.csv (dự đoán val + test)
-results/          bảng kết quả, bảng chi phí
-figures/          hình cho báo cáo và slide
-reference/old_b7/ báo cáo tổng hợp của B7 cũ trên fold 0 (chỉ để mô tả, KHÔNG dùng để so sánh)
-kaggle/           cách tạo và cập nhật dataset Kaggle ml2-dr-shared
-```
+## Where things live
 
-## Bắt đầu
+| What | GitHub (this private repo) | Kaggle dataset `ml2-dr-shared` (private) | DGX server only |
+|---|---|---|---|
+| Code (`common/`, `eval/`, `gate/`, `review/`, `splits/`, `stats/`, `tools/`, `tests/`) | yes | yes (copy, for notebooks) | clone |
+| Split `splits/split_ids.csv` (no labels) | yes | yes | yes |
+| APTOS labels and images | **never** | **never** (add the competition `aptos2019-blindness-detection` to the notebook) | yes |
+| CNN features `features/cnn_eyepacs.npy` (37.5 MB) | no | **yes** | yes |
+| Predictions `preds/*.csv` (contain `true_grade`) | no | **yes** | yes |
+| Checkpoints `*.pth` | no | no | yes |
+| Reports, cost, training history, feature metadata (`reports/`) | yes | no | yes |
+| Statistics tables `stats/tables/` | yes | no | yes |
+| Statistics figures `stats/out/` (contain APTOS images) | no | no | yes |
 
-1. Tạo tài khoản Kaggle, xác minh số điện thoại, vào cuộc thi **APTOS 2019 Blindness Detection** và bấm Join (chấp nhận luật) để dùng được ảnh.
-2. Mở notebook mới trên Kaggle → Add Input: cuộc thi `aptos2019-blindness-detection` và dataset `ml2-dr-shared` (người tạo dataset thêm bạn làm collaborator).
-3. Chạy `notebooks/00_setup_check.ipynb`: phải thấy 3,662 ảnh và 5 ảnh mẫu trước và sau tiền xử lý.
-4. Trong notebook của mình, đầu file luôn có:
+Rule of thumb: anything with labels, images, features, predictions or weights stays off GitHub. Server paths go in the untracked `local_paths.json`, never in tracked files.
+
+## Status (20/12/2026)
+
+| Task | State | Output |
+|---|---|---|
+| T-03/T-04 split | done | `splits/split_ids.csv`: train 2,565 / val 549 / test 548, grouped by near-duplicates |
+| T-05 statistics | done | `stats/tables/`, figures on the server |
+| T-07 evaluation, T-13/T-16/T-17 gate tools | done, gate **not opened** | `eval/`, `gate/`, `review/`, 122 tests |
+| T-09 features | done (review: Phong) | `features/cnn_eyepacs.npy` on Kaggle; metadata in `reports/T09_cnn_eyepacs_meta.json` |
+| T-08 B7 fine-tune | done (review: Phong) | val QWK 0.918; `preds/b7_finetune.csv` on Kaggle; `reports/B_deep_results.md` |
+| T-10–T-12 SVM, RF | to do (group 2) | `preds/svm.csv`, `preds/rf.csv` |
+| T-13 review → T-16 gate → T-17 final table | waiting for SVM and RF | `results/final/` |
+
+The deep-learning training code (`deep/`, T-08 and T-09) is still on the server and has to be added to this repo, without `runs/` and checkpoints.
+
+## Group 2: SVM and RF on Kaggle
+
+1. Open a Kaggle notebook and add two inputs: the competition `aptos2019-blindness-detection` and the dataset `ml2-dr-shared`.
+2. Run [`notebooks/00_kaggle_start.ipynb`](notebooks/00_kaggle_start.ipynb): it loads the labels, the split and the features and checks that they line up.
+3. Follow the steps in [`docs/comparison.md`](docs/comparison.md) and the checklist [`review/classical_checklist.md`](review/classical_checklist.md): scaler fitted on train only, configuration chosen by val RMSE, thresholds with `eval.thresholds`, no metric on test.
+4. Save `preds/svm.csv` or `preds/rf.csv` (+ `.thresholds.json`), the grid log and the scaler to the notebook output, then add them to a new version of `ml2-dr-shared`.
 
 ```python
-import sys
+import os, sys
 sys.path.insert(0, "/kaggle/input/ml2-dr-shared")
-from common.preprocess import load_preprocessed
-from common.io import load_ids, save_features, save_preds
+os.environ["ML2G_APTOS_LABELS_CSV"] = "/kaggle/input/aptos2019-blindness-detection/train.csv"
+from common.io import load_ids          # image_id, grade, group, split, touches_eyepacs
 ```
 
-## Dữ liệu, nhãn và luật Kaggle
+## Setup on a machine with the data
 
-- Repo không chứa ảnh và không chứa nhãn APTOS. `splits/` chỉ có `image_id` và thông tin nhóm; `common.io.load_ids()` ghép cột `grade` từ `train.csv` của cuộc thi (trên Kaggle: dữ liệu cuộc thi đã thêm vào notebook; trên server: biến `ML2_APTOS_DIR`).
-- File `preds/*.csv` có cột `true_grade`, nên chỉ chia sẻ qua dataset Kaggle riêng tư, không đưa lên repo công khai.
-- Không đưa đường dẫn server (`/home/...`) vào file commit.
+Paths are never hard-coded. Copy `local_paths.example.json` to `local_paths.json` (untracked) or set `ML2G_<KEY>` environment variables (for example `ML2G_APTOS_LABELS_CSV`). Requirements: `pip install -r requirements.txt`.
 
-## Ranh giới với project DR (nhóm Kaggle)
+## Pipeline (run from the repository root)
 
-Pool 542 ảnh sạch mà project DR dùng để đánh giá (`manifests/dr_pool542_ids.csv`, cột `in_dr_pool542` trong `splits/all_ids.csv`) nằm lẫn trong split của ML2: 342 ảnh ở train, 99 ở val, 101 ở test.
+| Step | Command | Output |
+|---|---|---|
+| T-03/T-04 split | `python -m splits.make_split` | `splits/all_ids.csv` (untracked, has grades), `splits/split_ids.csv`, `split_report.json`, `split_summary.csv` |
+| Preprocessing check | `python -m tools.verify_preprocess` | `common/PREPROCESS_VERIFY.json` (pixel-identical to the original ProjectDR2026 pipeline) |
+| Preprocessed cache | `python -m common.build_cache --verify` | `cache/pre600/<id>.png` (untracked) |
+| T-05 statistics | `python -m stats.make_stats` | `stats/tables/*.csv`, figures in `stats/out/` (untracked) |
+| T-07 tests | `python -m pytest -q tests` | 122 tests |
+| Thresholds | `python -m eval.thresholds preds/<m>.csv --write --apply` | `preds/<m>.thresholds.json` |
+| Prediction check | `python -m eval.check_preds --strict preds/*.csv` | PASS / FAIL |
+| Val metrics | `python -m eval.metrics preds/<m>.csv --split val`; `python -m eval.bootstrap preds/a.csv --vs preds/b.csv --split val` | JSON |
+| T-13 review | `python -m review.check_classical --method svm ...` | see `review/classical_checklist.md` |
+| T-16 gate | `python -m gate.open_gate --dry-run`, then `--confirm "OPEN TEST ONCE"` | `gate/OPENED.json` |
+| T-17 results | `python -m eval.final_table` | `results/final/` |
+| Gate rehearsal | `python -m tools.rehearse_gate` | synthetic labels only |
 
-- Model B7 fine-tune ở ML2 (T-08) đã train trên 342 ảnh của pool, nên **không được dùng để đánh giá trên pool 542** của project DR, và kết quả trên pool đó không được trộn vào báo cáo ML2.
-- Ngược lại, model hay ngưỡng chọn trên pool 542 của project DR không được dùng cho tập val/test của ML2.
+## Repository layout
 
-## Quy ước
+```
+common/      data access (labels joined at run time), preprocessing, cache
+eval/        metrics, bootstrap CIs, thresholds, prediction checks, test seal, final table
+gate/        protocol.json and the one-time gate opener (T-16)
+review/      T-13 cross-review of the classical branch
+splits/      split_ids.csv (no labels), make_split.py, split report
+stats/       T-05 descriptive statistics
+tools/       preprocessing check, gate rehearsal
+tests/       unit tests of eval/ and review/
+docs/        comparison protocol
+reports/     handoff and review notes, B7 val results, cost, feature metadata
+manifests/   near-duplicate and APTOS–EyePACS edge lists, ids of the DR project's 542-image pool
+reference/   aggregated report of the old B7 run (description only, not comparable)
+kaggle/      how to update the Kaggle dataset
+notebooks/   Kaggle notebooks
+features/ preds/ results/   untracked (Kaggle / server)
+```
 
-| Nội dung | Quy ước |
-|---|---|
-| Thứ tự ảnh | Theo `splits/all_ids.csv` (3,662 dòng). Mọi file đặc trưng giữ đúng thứ tự này |
-| File đặc trưng | `common.io.load_features("cnn_eyepacs")`; chỉ Nhóm 1 ghi file này (T-09) |
-| File dự đoán | `common.io.save_preds("svm", df)`: cột `image_id, split, true_grade, score, pred_grade`, đủ val và test |
-| Tiền xử lý | Chỉ dùng `common.preprocess`, không tự viết lại |
-| Ngưỡng | `common.rounder.fit_thresholds` chỉ fit trên val; áp một lần lên test |
-| Tập test | Trước gate T-16 không ai tính hay xem điểm trên test. Chuẩn hoá chỉ fit trên train; cấu hình chọn theo RMSE trên val |
-| Seed | 42 ở mọi nơi |
-| Ghi chú bàn giao | Mỗi việc kỹ thuật kèm vài dòng trong `results/notes_Txx.md`: cấu hình, kết quả, hình đã dùng |
+## Boundary with the DR project
 
-## Git
+The 542-image evaluation pool of the DR project (`manifests/dr_pool542_ids.csv`) falls inside this split: 381 train, 74 val, 87 test. The B7 fine-tuned here (T-08) has seen 381 of those images, so it must not be evaluated on that pool, and results on that pool do not go into this project.
 
-- Repo riêng tư. Mỗi việc một nhánh `Txx-ten-ngan`, xong thì mở pull request, người cùng nhóm duyệt.
-- Không commit ảnh, checkpoint (`*.pth`), file đặc trưng (`*.npy`). Các file này đi qua dataset Kaggle hoặc ở lại server.
-- Notebook: xoá output nặng (ảnh lớn) trước khi commit.
+## Rules
+
+Never commit images, labels, checkpoints, features, predictions or server paths. Seed 42 everywhere. Numbers in the report come from generated files. Do not compute any metric on test before the gate.

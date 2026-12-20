@@ -1,0 +1,8 @@
+{
+  "aptos_image_dir": "/path/to/APTOS/train_images",
+  "aptos_labels_csv": "/path/to/APTOS/train.csv",
+  "kag_manifest_dir": "/path/to/KAG/train_code/manifests",
+  "dr_pool_csv": "/path/to/aptos_pool.csv",
+  "reference_preprocessing_py": "/path/to/ProjectDR2026/src/training/preprocessing.py",
+  "cpu_max_workers_file": "/path/to/workers_dgx/CPU_MAX_WORKERS"
+}

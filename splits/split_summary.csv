@@ -1,0 +1,5 @@
+split,n_images,pct_images,n_groups,grade_0,grade_1,grade_2,grade_3,grade_4,pct_grade_0,pct_grade_1,pct_grade_2,pct_grade_3,pct_grade_4,touches_eyepacs,conflicting_groups,images_in_conflicting_groups
+train,2565,70.04,1976,1264,260,699,135,207,49.28,10.14,27.25,5.26,8.07,335,41,553
+val,549,14.99,452,271,55,150,29,44,49.36,10.02,27.32,5.28,8.01,27,10,26
+test,548,14.96,456,270,55,150,29,44,49.27,10.04,27.37,5.29,8.03,38,10,24
+all,3662,100.0,2884,1805,370,999,193,295,49.29,10.1,27.28,5.27,8.06,400,61,603

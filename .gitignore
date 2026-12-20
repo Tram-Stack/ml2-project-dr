@@ -1,37 +1,26 @@
-# Dữ liệu và checkpoint: không bao giờ commit
-data/
-*.png
-*.jpg
-*.jpeg
+# data, labels, derived artefacts: never tracked
+cache/
+features/
+preds/
+checkpoints/
 *.pth
 *.pt
 *.ckpt
 *.npy
 *.npz
-*.zip
-*.tgz
-features/*
-!features/.gitkeep
-# File dự đoán có cột true_grade (nhãn Kaggle): chỉ chia sẻ qua dataset Kaggle riêng tư
-preds/*
-!preds/.gitkeep
-
-# Kaggle credentials
-kaggle.json
-.kaggle/
-
-# Python / Jupyter
-__pycache__/
-*.pyc
-.ipynb_checkpoints/
-.venv/
+*.png
+*.jpg
+*.jpeg
+*.tif
+logs/
 venv/
-.env
+__pycache__/
+.pytest_cache/
 
-# Hệ điều hành
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# Hình cho báo cáo được phép commit (ngoại lệ cho *.png ở trên)
-!figures/*.png
+# files that contain labels or absolute server paths
+splits/all_ids.csv
+splits/source/
+local_paths.json
+CONTEXT.md
+STATUS.md
+stats/out/

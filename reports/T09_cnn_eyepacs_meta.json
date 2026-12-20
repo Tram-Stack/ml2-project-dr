@@ -1,0 +1,27 @@
+{
+ "label": "T-09 prepared for Phong's review",
+ "shape": [
+  3662,
+  2560
+ ],
+ "dtype": "float32",
+ "sha256": "a45c74395d3c6965a3bd2b4fd67b4399a9994ac1ed27e46883f18b8f07e9b05f",
+ "row_order": "splits/all_ids.csv",
+ "all_ids_sha256": "b07fa2e8c6a63494f2d3d1247eac4ec4a7aa7d4244bb8f932bc10f847c9c7248",
+ "checkpoint": "stage1_best.pth",
+ "checkpoint_sha256": "24302d2f586163eacca001d35819353825697326b0c592d6869e19fc67d2aebc",
+ "model": "tf_efficientnet_b7_ns + CBAM (APTOSModel)",
+ "feature": "CBAM output -> adaptive_avg_pool2d(1) -> 2560-d (input to the Stage-1 Linear head)",
+ "mode": "eval, no augmentation, 1 view, fp16 autocast, stored float32",
+ "input": "600x600 cache/pre600 (common/preprocess.py), ImageNet mean/std",
+ "timm": "1.0.28",
+ "torch": "2.13.0+cu130",
+ "batch": 16,
+ "n_extracted_this_session": 3662,
+ "wall_s_this_session": 656.9,
+ "gpu_forward_s_this_session": 641.6,
+ "ms_per_image_batch16_gpu": 175.21,
+ "ms_per_image_batch16_wall": 179.38,
+ "finished_vn": "2026-12-20 03:49:20",
+ "smoke": false
+}

@@ -1,0 +1,97 @@
+{
+  "created_vn": "2026-12-20 02:29",
+  "seed": 42,
+  "fractions": {
+    "train": 0.7,
+    "val": 0.15,
+    "test": 0.15
+  },
+  "algorithm": "weighted StratifiedGroupKFold-style greedy assignment, seed 42.\n  * fractions f = train 0.70, val 0.15, test 0.15; classes = grades 0..4.\n  * per group g: class histogram h_g (conflicting-label groups keep all members together).\n  * order: groups sorted by id, permuted with numpy RandomState(42).permutation, then stably\n    sorted by descending std of h_g (exactly sklearn StratifiedGroupKFold's shuffle=True order).\n  * each group goes to the split s minimising mean_c std_s( (C[s,c] + h_g[c]\u00b7[s chosen]) / (f_s\u00b7n_c) ),\n    i.e. the per-class spread of fill ratios relative to the targets (with equal fractions this is\n    sklearn's criterion); ties -> smallest relative fill sum_c C[s,c]/(f_s\u00b7N), then order train, val, test.",
+  "counts": {
+    "train": 2565,
+    "val": 549,
+    "test": 548
+  },
+  "board_target": {
+    "train": 2524,
+    "val": 569,
+    "test": 569
+  },
+  "board_target_reproduced": false,
+  "difference_vs_board": {
+    "train": 41,
+    "val": -20,
+    "test": -21
+  },
+  "groups": {
+    "n_images": 3662,
+    "n_groups": 2884,
+    "n_multi_image_groups": 225,
+    "largest_group_sizes": [
+      282,
+      182,
+      35,
+      10,
+      6
+    ],
+    "n_conflicting_groups": 61,
+    "n_images_in_conflicting_groups": 603,
+    "n_duplicate_edges": 3224,
+    "n_aptos_eyepacs_edges": 1576,
+    "n_touches_eyepacs_images": 400,
+    "n_groups_with_any_touches_eyepacs": 143
+  },
+  "checks": {
+    "aptos5_covers_all_ids": true,
+    "aptos5_grades_equal_train_csv": true,
+    "groups_csv_equals_aptos5": true,
+    "groups_equal_edge_components": true,
+    "conflicting_flag_matches_aptos5": true,
+    "ids_unique_and_complete": true,
+    "no_group_spans_two_splits": true,
+    "every_split_has_all_grades": true,
+    "split_sizes_within_1pct_of_70_15_15": true,
+    "grade_pct_within_1pt_of_overall": true,
+    "deterministic_rerun": true
+  },
+  "all_checks_pass": true,
+  "max_grade_pct_deviation_points": 0.09,
+  "dr_pool": {
+    "n_pool_ids": 542,
+    "n_in_aptos_train_csv": 542,
+    "train": 381,
+    "val": 74,
+    "test": 87,
+    "board_expected": {
+      "train": 342,
+      "val": 99,
+      "test": 101
+    },
+    "pool_sha256_of_sorted_ids": "7065d3343c6c80529cd37d2b544835ec01029873f0fe1b3dbeb8792e8a0d7e0a"
+  },
+  "outputs_sha256": {
+    "split_ids.csv": "4ee2cbe9549326beedf3c2940e8a95f4be161277287d012c28064939f3b47270",
+    "all_ids.csv": "b07fa2e8c6a63494f2d3d1247eac4ec4a7aa7d4244bb8f932bc10f847c9c7248"
+  },
+  "source_provenance": {
+    "files_sha256": {
+      "groups.csv": "85ac63b054e329c7ca7c762513f0367593cb398f2edf3d65b6d174b5b3a4192b",
+      "duplicate_edges.csv": "ce5d58c21e6f31a3149dbb717ab34d3077e5f32092ca72d03fe4e5277a2f2f04",
+      "aptos_eyepacs_edges.csv": "f6943612107e3170be2c745031a26e416e21d274dd0a854a449e2f73f37c5b85",
+      "split_report.json": "bda1b87afc9f7961ed66fef66e5a00a63a6b03a95a70ff562a5cd620548ea053",
+      "aptos5.csv": "32142a3e1f32d3d0c05ce404bfbf43b056e297ee1cfbde4a7e5e79f29d9e9765"
+    },
+    "kag_report": {
+      "images": 3662,
+      "groups": 2884,
+      "duplicate_groups": 225,
+      "conflicting_groups": 61,
+      "edge_records": 3224,
+      "cross_source_edges": 1576,
+      "seed": 42,
+      "algorithm": "StratifiedGroupKFold; transitive unions; retain conflicting labels within one fold",
+      "hash_definition": "Frozen FIX2 grayscale foreground crop, CLAHE, crops 1.0/.90 at 128/256; 64-bit DCT pHash and 64-bit dHash; p<=6 AND d<=8 in same view.",
+      "limitation": "Perceptual grouping is not patient identification; unrecognized transformed duplicates may remain."
+    }
+  }
+}
