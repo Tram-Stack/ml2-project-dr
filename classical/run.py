@@ -1,23 +1,28 @@
 """T-10: shared runner for SVM and Random Forest (see docs/comparison.md).
+
+Usage (from repo root, labels path in ML2G_APTOS_LABELS_CSV or local_paths.json):
+    python classical/run.py svm --random                 # dry run with random features
+    python classical/run.py svm --features features/cnn_eyepacs.npy --out .
 """
-import json
+import argparse
 import sys
 import time
 from pathlib import Path
 
+import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.model_selection import ParameterGrid
-from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVR
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root, for common/
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))  # for common/ and eval/
 
-from common.io import load_features, load_ids, save_preds
-from common.paths import WORK_DIR
-from common.rounder import apply_thresholds, fit_thresholds, qwk
+from common.io import load_ids
+from eval.check_preds import check_preds
+from eval.thresholds import main as fit_and_apply_thresholds
 
 SEED = 42
 
@@ -29,16 +34,13 @@ PARAM_GRIDS = {
 
 def make_model(model_name, params):
     # The only part that differs between SVM and RF.
-    # Scaler is inside the pipeline, so it is fit on train only.
     if model_name == "svm":
-        model = SVR(kernel="rbf", gamma="scale", C=params["C"], epsilon=params["epsilon"])
-    elif model_name == "rf":
-        model = RandomForestRegressor(n_estimators=500, random_state=SEED, n_jobs=-1,
-                                      max_features=params["max_features"],
-                                      min_samples_leaf=params["min_samples_leaf"])
-    else:
-        raise ValueError("model_name must be 'svm' or 'rf'")
-    return make_pipeline(StandardScaler(), model)
+        return SVR(kernel="rbf", gamma="scale", C=params["C"], epsilon=params["epsilon"])
+    if model_name == "rf":
+        return RandomForestRegressor(n_estimators=500, random_state=SEED, n_jobs=-1,
+                                     max_features=params["max_features"],
+                                     min_samples_leaf=params["min_samples_leaf"])
+    raise ValueError("model_name must be 'svm' or 'rf'")
 
 
 def rmse(y_true, y_pred):
@@ -46,97 +48,98 @@ def rmse(y_true, y_pred):
     return float(np.sqrt(np.mean(errors ** 2)))
 
 
-def load_data(use_random_features=False):
-    ids = load_ids()
+def load_data(features_path=None, use_random_features=False):
+    ids = load_ids()  # split order of splits/split_ids.csv, grades joined from train.csv
 
     if use_random_features:
-        rng = np.random.default_rng(SEED)
-        X = rng.normal(size=(len(ids), 2560)).astype("float32")
+        X = np.random.default_rng(SEED).normal(size=(len(ids), 2560)).astype("float32")
     else:
-        X, _ = load_features("cnn_eyepacs")
+        features_path = Path(features_path)
+        X = np.load(features_path)
+        order = pd.read_csv(features_path.with_name("cnn_eyepacs_ids.csv"))
+        assert (order["image_id"].to_numpy() == ids["image_id"].to_numpy()).all(), \
+            "feature rows are not in split order"
+    assert X.shape == (len(ids), 2560) and np.isfinite(X).all()
 
     y = ids["grade"].to_numpy(dtype=float)
-
     is_train = (ids["split"] == "train").to_numpy()
     is_val = (ids["split"] == "val").to_numpy()
-    is_test = (ids["split"] == "test").to_numpy()
+    is_eval = ids["split"].isin(["val", "test"]).to_numpy()  # rows we write predictions for
+    return ids, X, y, is_train, is_val, is_eval
 
-    return ids, X, y, is_train, is_val, is_test
 
+def run(model_name, features_path=None, out_dir=".", use_random_features=False):
+    out_dir = Path(out_dir)
+    (out_dir / "preds").mkdir(parents=True, exist_ok=True)
+    (out_dir / "results").mkdir(parents=True, exist_ok=True)
 
-def run(model_name, use_random_features=False):
-    # Step 1: load data and split
-    ids, X, y, is_train, is_val, is_test = load_data(use_random_features)
-    X_train, y_train = X[is_train], y[is_train]
-    X_val, y_val = X[is_val], y[is_val]
-    print(f"Train: {len(X_train)}, Val: {len(X_val)}, Test: {is_test.sum()}")
+    # Step 1: load data, scale with statistics of the train rows only
+    ids, X, y, is_train, is_val, is_eval = load_data(features_path, use_random_features)
+    scaler = StandardScaler().fit(X[is_train])
+    X_train = scaler.transform(X[is_train])
+    X_val = scaler.transform(X[is_val])
+    y_train, y_val = y[is_train], y[is_val]
+    print(f"Train: {len(X_train)}, Val: {len(X_val)}, predicting {is_eval.sum()} val+test rows")
 
     # Step 2: fit each config on train, score RMSE on val
     configs = list(ParameterGrid(PARAM_GRIDS[model_name]))
     rows = []
     for params in configs:
         model = make_model(model_name, params)
-
         start = time.perf_counter()
         model.fit(X_train, y_train)
         fit_seconds = time.perf_counter() - start
 
         val_rmse = rmse(y_val, model.predict(X_val))
         print(f"{params} -> val RMSE = {val_rmse:.4f} ({fit_seconds:.1f}s)")
+        rows.append({**params, "val_rmse": val_rmse, "fit_seconds": round(fit_seconds, 2)})
 
-        row = dict(params)
-        row["val_rmse"] = val_rmse
-        row["fit_seconds"] = round(fit_seconds, 2)
-        rows.append(row)
+    grid = pd.DataFrame(rows)
+    best_index = int(grid["val_rmse"].idxmin())
+    grid["selected"] = grid.index == best_index
+    best_params = configs[best_index]
+    print("Best config:", best_params)
 
-    val_table = pd.DataFrame(rows)
-
-    # Step 3: refit best config, fit thresholds on val only
-    best_params = configs[int(val_table["val_rmse"].idxmin())]
+    # Step 3: refit the best config on train, predict val + test (scores only)
     model = make_model(model_name, best_params)
-
     start = time.perf_counter()
     model.fit(X_train, y_train)
     train_seconds = time.perf_counter() - start
 
     start = time.perf_counter()
-    val_scores = model.predict(X_val)
-    predict_seconds_per_image = (time.perf_counter() - start) / len(X_val)
+    scores = model.predict(scaler.transform(X[is_eval]))
+    predict_ms_per_image = 1000 * (time.perf_counter() - start) / is_eval.sum()
 
-    thresholds = fit_thresholds(val_scores, y_val)
-    val_qwk = qwk(y_val, apply_thresholds(val_scores, thresholds))
-    print("Best config:", best_params)
-    print("Thresholds:", np.round(thresholds, 3), "| val QWK:", round(val_qwk, 4))
-
-    # Step 4: predict val + test (no test scoring here, wait for gate T-16)
-    keep = is_val | is_test
-    preds = ids.loc[keep, ["image_id", "split", "grade"]].rename(columns={"grade": "true_grade"})
-    preds["score"] = model.predict(X[keep])
-    preds["pred_grade"] = apply_thresholds(preds["score"], thresholds)
+    preds = ids.loc[is_eval, ["image_id", "split", "grade"]].rename(columns={"grade": "true_grade"})
+    preds["score"] = np.round(scores, 6)
+    preds["pred_grade"] = 0  # filled by eval.thresholds below
 
     if use_random_features:
         print("Random features: nothing saved.")
-    else:
-        save_preds(model_name, preds)  # also checks the format
+        return grid, best_params, preds
 
-        results_dir = WORK_DIR / "results"
-        results_dir.mkdir(parents=True, exist_ok=True)
-        val_table.to_csv(results_dir / f"{model_name}_val_configs.csv", index=False)
+    # Step 4: save, fit thresholds on val only (shared eval/thresholds.py), check the file
+    preds_path = out_dir / "preds" / f"{model_name}.csv"
+    preds.to_csv(preds_path, index=False)
+    fit_and_apply_thresholds([str(preds_path), "--write", "--apply"])
 
-        summary = {
-            "best_params": {k: (v if isinstance(v, (int, float)) else str(v))
-                            for k, v in best_params.items()},
-            "thresholds": thresholds.tolist(),
-            "train_seconds": train_seconds,
-            "predict_seconds_per_image": predict_seconds_per_image,
-        }
-        with open(results_dir / f"{model_name}_best.json", "w") as f:
-            json.dump(summary, f, indent=2)
-        print("Saved preds/ and results/ for", model_name)
+    report = check_preds(preds_path, strict=True, ids=ids)
+    print("check_preds --strict:", "OK" if report["ok"] else report["errors"])
 
-    return val_table, best_params, thresholds, preds
+    grid.to_csv(out_dir / "results" / f"{model_name}_grid.csv", index=False)
+    joblib.dump(scaler, out_dir / "results" / f"{model_name}_scaler.joblib")
+    pd.DataFrame([{"method": model_name, "train_seconds": round(train_seconds, 2),
+                   "predict_ms_per_image": round(predict_ms_per_image, 4)}]).to_csv(
+        out_dir / "results" / f"{model_name}_cost.csv", index=False)
+    print("Saved preds/ and results/ in", out_dir.resolve())
+    return grid, best_params, pd.read_csv(preds_path)
 
 
 if __name__ == "__main__":
-    model_name = sys.argv[1] if len(sys.argv) > 1 else "svm"
-    run(model_name, use_random_features="--random" in sys.argv)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("model", choices=["svm", "rf"])
+    parser.add_argument("--features", default=str(REPO / "features" / "cnn_eyepacs.npy"))
+    parser.add_argument("--out", default=".")
+    parser.add_argument("--random", action="store_true")
+    args = parser.parse_args()
+    run(args.model, args.features, args.out, args.random)
