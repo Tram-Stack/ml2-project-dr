@@ -89,7 +89,13 @@ def _nelder_mead(f, x0):
         if (max(abs(sim[j][i] - sim[0][i]) for j in range(1, n + 1) for i in range(n)) <= XATOL
                 and max(abs(fsim[0] - fsim[j]) for j in range(1, n + 1)) <= FATOL):
             break
-        xbar = [sum(sim[j][i] for j in range(n)) / n for i in range(n)]
+        # left-to-right sum like scipy (np.add.reduce over rows); builtin sum() is compensated
+        # from Python 3.12 on and would change the last bit
+        xbar = [0.0] * n
+        for j in range(n):
+            for i in range(n):
+                xbar[i] += sim[j][i]
+        xbar = [v / n for v in xbar]
         worst = sim[-1]
         xr = [(1 + RHO) * xbar[i] - RHO * worst[i] for i in range(n)]
         fxr = F(xr)

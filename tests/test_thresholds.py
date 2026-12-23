@@ -57,4 +57,6 @@ def test_fit_is_machine_independent_regression():
     y = rng.choice(5, 600, p=[0.49, 0.1, 0.27, 0.05, 0.09])
     s = np.round(0.8 * y + 0.4 + rng.normal(0, 0.45, y.size), 6)
     expected = [0.6223812985505548, 1.3269665447592385, 2.751072501060525, 2.848335669247362]
-    assert fit_thresholds(s, y).tolist() == expected
+    t = fit_thresholds(s, y)
+    assert np.allclose(t, expected, rtol=0, atol=1e-12)
+    assert (apply_thresholds(s, t) == apply_thresholds(s, expected)).all()

@@ -9,12 +9,13 @@
   "metrics": ["qwk", "accuracy", "macro_f1", "rmse"],
   "bootstrap": {"B": 2000, "seed": 42, "alpha": 0.05, "unit": "image", "sensitivity_unit": "group"},
   "methods": {"svm": "preds/svm.csv", "rf": "preds/rf.csv", "b7_finetune": "preds/b7_finetune.csv"},
-  "extension_methods": {},
-  "paired_comparisons": [["b7_finetune", "svm"], ["b7_finetune", "rf"], ["svm", "rf"]],
+  "extension_methods": {"svm_hc": "preds/svm_hc.csv", "rf_hc": "preds/rf_hc.csv"},
+  "paired_comparisons": [["b7_finetune", "svm"], ["b7_finetune", "rf"], ["svm", "rf"], ["svm_hc", "svm"], ["rf_hc", "rf"]],
   "extension_reference": "b7_finetune",
   "protocol_files": [
     "splits/split_ids.csv", "common/io.py", "common/preprocess.py",
     "eval/metrics.py", "eval/bootstrap.py", "eval/thresholds.py", "eval/check_preds.py",
-    "eval/gate.py", "eval/final_table.py", "gate/open_gate.py", "gate/protocol.json"
+    "eval/gate.py", "eval/final_table.py", "gate/open_gate.py", "gate/protocol.json",
+    "classical/run.py", "classical/handcrafted.py"
   ]
 }

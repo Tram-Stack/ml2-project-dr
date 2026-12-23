@@ -56,10 +56,10 @@ def load_data(features_path=None, use_random_features=False):
     else:
         features_path = Path(features_path)
         X = np.load(features_path)
-        order = pd.read_csv(features_path.with_name("cnn_eyepacs_ids.csv"))
+        order = pd.read_csv(features_path.with_name(features_path.stem + "_ids.csv"))
         assert (order["image_id"].to_numpy() == ids["image_id"].to_numpy()).all(), \
             "feature rows are not in split order"
-    assert X.shape == (len(ids), 2560) and np.isfinite(X).all()
+    assert X.ndim == 2 and len(X) == len(ids) and np.isfinite(X).all()
 
     y = ids["grade"].to_numpy(dtype=float)
     is_train = (ids["split"] == "train").to_numpy()
@@ -68,7 +68,8 @@ def load_data(features_path=None, use_random_features=False):
     return ids, X, y, is_train, is_val, is_eval
 
 
-def run(model_name, features_path=None, out_dir=".", use_random_features=False):
+def run(model_name, features_path=None, out_dir=".", use_random_features=False, name=None):
+    name = name or model_name  # output file name, e.g. svm_hc
     out_dir = Path(out_dir)
     (out_dir / "preds").mkdir(parents=True, exist_ok=True)
     (out_dir / "results").mkdir(parents=True, exist_ok=True)
@@ -119,18 +120,18 @@ def run(model_name, features_path=None, out_dir=".", use_random_features=False):
         return grid, best_params, preds
 
     # Step 4: save, fit thresholds on val only (shared eval/thresholds.py), check the file
-    preds_path = out_dir / "preds" / f"{model_name}.csv"
+    preds_path = out_dir / "preds" / f"{name}.csv"
     preds.to_csv(preds_path, index=False)
     fit_and_apply_thresholds([str(preds_path), "--write", "--apply"])
 
     report = check_preds(preds_path, strict=True, ids=ids)
     print("check_preds --strict:", "OK" if report["ok"] else report["errors"])
 
-    grid.to_csv(out_dir / "results" / f"{model_name}_grid.csv", index=False)
-    joblib.dump(scaler, out_dir / "results" / f"{model_name}_scaler.joblib")
-    pd.DataFrame([{"method": model_name, "train_seconds": round(train_seconds, 2),
+    grid.to_csv(out_dir / "results" / f"{name}_grid.csv", index=False)
+    joblib.dump(scaler, out_dir / "results" / f"{name}_scaler.joblib")
+    pd.DataFrame([{"method": name, "train_seconds": round(train_seconds, 2),
                    "predict_ms_per_image": round(predict_ms_per_image, 4)}]).to_csv(
-        out_dir / "results" / f"{model_name}_cost.csv", index=False)
+        out_dir / "results" / f"{name}_cost.csv", index=False)
     print("Saved preds/ and results/ in", out_dir.resolve())
     return grid, best_params, pd.read_csv(preds_path)
 
@@ -140,6 +141,7 @@ if __name__ == "__main__":
     parser.add_argument("model", choices=["svm", "rf"])
     parser.add_argument("--features", default=str(REPO / "features" / "cnn_eyepacs.npy"))
     parser.add_argument("--out", default=".")
+    parser.add_argument("--name", help="output name, default = model")
     parser.add_argument("--random", action="store_true")
     args = parser.parse_args()
-    run(args.model, args.features, args.out, args.random)
+    run(args.model, args.features, args.out, args.random, args.name)

@@ -22,7 +22,7 @@ import numpy as np
 import pandas as pd
 
 REPO = Path(__file__).resolve().parents[1]
-CODE = ["common", "eval", "gate", "stats", "splits/__init__.py", "splits/make_split.py", "splits/split_ids.csv"]
+CODE = ["common", "eval", "gate", "stats", "classical", "splits/__init__.py", "splits/make_split.py", "splits/split_ids.csv"]
 
 
 def run(cmd, cwd, env, expect_ok=True):
@@ -57,19 +57,23 @@ def main():
         (box / "preds").mkdir()
         env = dict(os.environ, ML2G_LOCAL_PATHS=str(box / "local_paths.json"), PYTHONPATH=str(box))
         env.pop("ML2G_GATE_DIR", None)
-        for k, (name, noise) in enumerate([("svm", 0.8), ("rf", 0.9), ("b7_finetune", 0.5)]):
+        proto = json.loads((box / "gate" / "protocol.json").read_text())
+        names = list(proto["methods"]) + list(proto.get("extension_methods", {}))
+        noise_of = {"svm": 0.8, "rf": 0.9, "b7_finetune": 0.5}
+        for name in names:
+            noise = noise_of.get(name, 1.0)
             s = ev.grade.values + rng.normal(0, noise, len(ev))
             pd.DataFrame({"image_id": ev.image_id, "split": ev.split, "true_grade": ev.grade, "score": s,
                           "pred_grade": 0}).to_csv(box / "preds" / f"{name}.csv", index=False)
             run(["eval.thresholds", f"preds/{name}.csv", "--write", "--apply"], box, env)
-        run(["eval.check_preds", "--strict", "preds/svm.csv", "preds/rf.csv", "preds/b7_finetune.csv"], box, env)
+        run(["eval.check_preds", "--strict", *[f"preds/{n}.csv" for n in names]], box, env)
         run(["eval.metrics", "preds/svm.csv", "--split", "val"], box, env)
         r = run(["eval.metrics", "preds/svm.csv", "--split", "test"], box, env, expect_ok=False)
         assert "SealedTestError" in r.stderr, r.stderr[-500:]
         run(["eval.bootstrap", "preds/svm.csv", "--vs", "preds/rf.csv", "--split", "test", "--B", "50"], box, env, expect_ok=False)
         run(["eval.final_table"], box, env, expect_ok=False)
         subprocess.run(["git", "init", "-q"], cwd=box, check=True)
-        subprocess.run(["git", "add", "common", "eval", "gate", "splits/split_ids.csv"], cwd=box, check=True)
+        subprocess.run(["git", "add", *sorted(proto["protocol_files"])], cwd=box, check=True)
         subprocess.run(["git", "-c", "user.name=rehearsal", "-c", "user.email=r@example.invalid", "commit", "-q", "-m", "rehearsal"],
                        cwd=box, check=True)
         run(["gate.open_gate", "--dry-run"], box, env)
